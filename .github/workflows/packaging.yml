@@ -170,17 +170,17 @@ jobs:
           test -x "$PYTHON"
           test -x "$REAL_PYTHON"
           
-      - name: Trace application staging
+      - name: Inspect app staging
         run: |
-          echo "=== build_deb.sh: copy/staging operations ==="
-          grep -n -E 'cp |cp -|rsync|ROOT=|app/|PAYLOAD_ABS' \
-            hermes-agent/scripts/termux/build_deb.sh
+          echo "=== Builder build.py ==="
+          grep -n -E 'copytree|copy2|copyfile|rsync|stage_payload|build_deb|/app' \
+            scripts/termux/build.py
 
-          echo "=== build_deb.sh: Docker invocation ==="
-          sed -n '165,200p' hermes-agent/scripts/termux/build_deb.sh
-
-          echo "=== Patched source line numbers ==="
-          nl -ba hermes-agent/scripts/termux/build_environment.py | sed -n '30,75p'
+          echo "=== Payload app diagnostic marker ==="
+          PAYLOAD="$RUNNER_TEMP/termux-build"
+          grep -n "PM TOOLCHAIN DIAGNOSTICS" \
+            "$PAYLOAD/app/scripts/termux/build_environment.py" \
+            || echo "Marker absent from payload app"
 
       # 6. Build TUI and package DEB
       - name: Build Termux DEB
