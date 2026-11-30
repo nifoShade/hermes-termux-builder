@@ -172,9 +172,9 @@ jobs:
           
       - name: Inspect app staging
         run: |
-          echo "=== Builder build.py ==="
+          echo "=== Hermes build.py ==="
           grep -n -E 'copytree|copy2|copyfile|rsync|stage_payload|build_deb|/app' \
-            scripts/termux/build.py
+            hermes-agent/scripts/termux/build.py
 
           echo "=== Payload app diagnostic marker ==="
           PAYLOAD="$RUNNER_TEMP/termux-build"
