@@ -21,6 +21,19 @@ jobs:
           ref: 64a0dbbceddb39f81e54f01cc83b48d403b40274
           path: hermes-agent
 
+      - name: Save complete wheelhouse cache
+        uses: actions/upload-artifact@v4
+        with:
+          name: hermes-wheelhouse-cache-64a0dbb
+          path: |
+           ${{ runner.temp }}/termux-build/wheelhouse/
+           ${{ runner.temp }}/termux-build/index.json
+           ${{ runner.temp }}/termux-build/SHA256SUMS
+           ${{ runner.temp }}/termux-build/.work/resolved.txt
+           ${{ runner.temp }}/termux-build/.work/build_set.txt
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Inspect ARM64 environment
         run: |
           echo "=== Architecture ==="
@@ -112,6 +125,7 @@ jobs:
           
           echo "=== uv files ==="
           find "$PAYLOAD/uv" -type f | head -30
+
 
       - name: Restore Android wheelhouse
         uses: actions/download-artifact@v4
