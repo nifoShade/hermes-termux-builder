@@ -109,12 +109,18 @@ jobs:
           echo "=== uv files ==="
           find "$PAYLOAD/uv" -type f | head -30
 
-
-
       - name: Build Termux Python wheelhouse
         timeout-minutes: 150
         run: |
-          
+        
+
+      - name: Save Android wheelhouse
+        uses: actions/upload-artifact@v4
+        with:
+          name: hermes-wheelhouse-64a0dbb
+          path: ${{ runner.temp }}/termux-build/wheelhouse/
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Inspect packaging interface
         run: |
@@ -128,3 +134,17 @@ jobs:
 
           echo "=== Packaging scripts ==="
           ls -lah scripts/termux/
+
+      - name: Inspect packaging implementation
+        run: |
+          cd hermes-agent
+
+          echo "=== build.py ==="
+          sed -n '1,240p' scripts/termux/build.py
+
+          echo "=== build_deb.sh ==="
+          sed -n '1,180p' scripts/termux/build_deb.sh
+
+          echo "=== stage_payload.sh ==="
+          cat scripts/termux/stage_payload.sh
+
