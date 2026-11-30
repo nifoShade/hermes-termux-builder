@@ -114,23 +114,7 @@ jobs:
       - name: Build Termux Python wheelhouse
         timeout-minutes: 150
         run: |
-          cd hermes-agent
-
-          OUT="$RUNNER_TEMP/termux-build"
-
-          echo "=== Verify staged runtimes ==="
-          test -x "$OUT/python/data/data/com.termux/files/usr/bin/python3.14"
-          test -f "$OUT/node/data/data/com.termux/files/usr/bin/node"
-
-          echo "=== Build Android wheelhouse ==="
-          bash scripts/termux/termux_build.sh \
-            --repo "$GITHUB_WORKSPACE/hermes-agent" \
-            --commit 64a0dbbceddb39f81e54f01cc83b48d403b40274 \
-            --out "$OUT"
-
-          echo "=== Wheelhouse summary ==="
-          find "$OUT/wheelhouse" -maxdepth 1 -type f -printf '%f\n'
-          du -sh "$OUT/wheelhouse"
+          ...
 
       - name: Inspect packaging interface
         run: |
