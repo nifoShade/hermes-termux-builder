@@ -44,16 +44,6 @@ jobs:
           echo "=== Python ==="
           python3 --version
           which python3
-      
-      - name: Build Termux Python wheelhouse
-        timeout-minutes: 150
-        run: |
-          cd hermes-agent
-          echo "=== Build Android wheelhouse ==="
-          bash scripts/termux/termux_build.sh \
-            --repo "$GITHUB_WORKSPACE/hermes-agent" \
-            --commit 64a0dbbceddb39f81e54f01cc83b48d403b40274 \
-            --out "$PAYLOAD"
 
       - name: Stage Termux runtime packages
         timeout-minutes: 20
@@ -69,6 +59,16 @@ jobs:
           bash scripts/termux/stage_payload.sh \
             "$PAYLOAD" npm ffmpeg ripgrep
 
+      - name: Build Termux Python wheelhouse
+        timeout-minutes: 150
+        run: |
+          cd hermes-agent
+          echo "=== Build Android wheelhouse ==="
+          bash scripts/termux/termux_build.sh \
+            --repo "$GITHUB_WORKSPACE/hermes-agent" \
+            --commit 64a0dbbceddb39f81e54f01cc83b48d403b40274 \
+            --out "$PAYLOAD"
+      
       - name: Verify complete payload
         run: |
           set -euo pipefail
