@@ -111,6 +111,18 @@ jobs:
           PAYLOAD="$RUNNER_TEMP/termux-build"
           mkdir -p "$PAYLOAD"
 
+          bash scripts/termux/stage_payload.sh \
+           "$PAYLOAD" npm ffmpeg ripgrep
+
+          echo "=== Staged payload ==="
+           for d in python node uv npm ffmpeg ripgrep runtime-libs app wheelhouse; do
+            if [ -d "$PAYLOAD/$d" ]; then
+              echo "OK: $d"
+            else
+              echo "MISSING: $d"
+            fi
+           done
+
           echo "=== Stage Python 3.14 ==="
           bash scripts/termux/build_cpython.sh "$PAYLOAD"
 
@@ -130,14 +142,6 @@ jobs:
           echo "=== uv files ==="
           find "$PAYLOAD/uv" -type f | head -30
 
-
-      - name: Restore Android wheelhouse
-        uses: actions/download-artifact@v4
-        with:
-          name: hermes-wheelhouse-64a0dbb
-          path: ${{ runner.temp }}/termux-build/wheelhouse
-          run-id: 46363670027
-          github-token: ${{ github.token }}
 
       - name: Inspect final packaging prerequisites
         run: |
