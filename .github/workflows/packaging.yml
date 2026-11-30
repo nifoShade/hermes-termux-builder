@@ -51,6 +51,61 @@ jobs:
           echo "=== PM tool staging ==="
           grep -R -n "def stage_manager_runtime\|def _toolchain\|def record_tools" hermes-agent/pm
 
+
+      - name: Instrument PM toolchain diagnostics
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("hermes-agent/scripts/termux/build_environment.py")
+          source = path.read_text()
+
+          needle = "    manager = stage_manager_runtime(\n"
+
+          diagnostic = '''    import platform
+              import sys
+              from pm.store import current_target, _is_bionic_libc
+              from pm.paths import lockfile_path
+              from pm.install import _lockfile, _installed_location
+              from pm.registry import get_package
+
+              print("=== PM TOOLCHAIN DIAGNOSTICS ===", flush=True)
+              print("Platform:", sys.platform, flush=True)
+              print("Machine:", platform.machine(), flush=True)
+              print("Bionic:", _is_bionic_libc(), flush=True)
+              print("Detected target:", current_target(), flush=True)
+              print("Expected target: linux-arm64-bionic", flush=True)
+              print("Lockfile path:", lockfile_path(), flush=True)
+              print("Lockfile exists:", lockfile_path().is_file(), flush=True)
+              print("Runtime directory:", os.environ.get("HERMES_RUNTIME_DIR"), flush=True)
+
+              lock = _lockfile()
+              target = current_target()
+
+              for name in ("python", "uv"):
+                  package = get_package(name)
+                  print(f"--- {name} ---", flush=True)
+                  print("Tool directory:", (root / "tools" / name).resolve(), flush=True)
+                  print("Tool directory exists:", (root / "tools" / name).is_dir(), flush=True)
+                  print("Installed location:", _installed_location(package, lock, target), flush=True)
+                  print("Pinned version:", lock.version(name), flush=True)
+                  print("Target artifacts:", lock.artifacts(name, target), flush=True)
+
+              facts = root / "tools" / "facts.json"
+              print("Facts file exists:", facts.is_file(), flush=True)
+              if facts.is_file():
+                  print("Facts contents:", facts.read_text(), flush=True)
+
+          '''
+
+          if needle not in source:
+              raise SystemExit("Could not locate stage_manager_runtime insertion point")
+
+          path.write_text(source.replace(needle, diagnostic + needle, 1))
+          print("PM diagnostics inserted successfully")
+          PY
+
+
       # 3. Prepare Node.js for TUI compilation
       - name: Setup Node.js
         uses: actions/setup-node@v5
