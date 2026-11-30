@@ -76,6 +76,22 @@ jobs:
           echo "=== Wheel count ==="
           find "$PAYLOAD/wheelhouse" -maxdepth 1 -name '*.whl' | wc -l
 
+      - name: Restore executable permissions
+        run: |
+          set -euo pipefail
+          PAYLOAD="$GITHUB_WORKSPACE/termux-build"
+
+          for pkg in python node uv npm ffmpeg ripgrep; do
+            BIN="$PAYLOAD/$pkg/data/data/com.termux/files/usr/bin"
+            if [ -d "$BIN" ]; then
+              find "$BIN" -type f -exec chmod u+x {} +
+            fi
+          done
+
+          PYTHON="$PAYLOAD/python/data/data/com.termux/files/usr/bin/python3.14"
+          ls -l "$PYTHON"
+          test -x "$PYTHON"
+
       # 6. Build TUI and package DEB
       - name: Build Termux DEB
         working-directory: hermes-agent
