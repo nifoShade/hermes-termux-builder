@@ -1,0 +1,112 @@
+name: Hermes Termux ARM64 Packaging
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  package:
+    name: Package Termux DEB
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+
+    env:
+      HERMES_COMMIT: 64a0dbbceddb39f81e54f01cc83b48d403b40274
+
+    steps:
+      # 1. Checkout builder repository
+      - name: Checkout builder repository
+        uses: actions/checkout@v5
+
+      # 2. Checkout exact Hermes source revision
+      - name: Checkout Hermes source
+        uses: actions/checkout@v5
+        with:
+          repository: NousResearch/hermes-agent
+          ref: 64a0dbbceddb39f81e54f01cc83b48d403b40274
+          path: hermes-agent
+
+      # 3. Prepare Node.js for TUI compilation
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      # 4. Download previously built complete payload
+      - name: Restore complete Termux payload
+        uses: actions/download-artifact@v4
+        with:
+          name: hermes-termux-full-payload-64a0dbb
+          run-id: 46427712349
+          github-token: ${{ github.token }}
+          path: termux-build
+
+      # 5. Verify restored payload
+      - name: Verify payload
+        run: |
+          set -euo pipefail
+
+          PAYLOAD="$GITHUB_WORKSPACE/termux-build"
+
+          echo "=== Payload directories ==="
+          for dir in app python node npm uv ffmpeg ripgrep runtime-libs wheelhouse; do
+            test -d "$PAYLOAD/$dir"
+            du -sh "$PAYLOAD/$dir"
+          done
+
+          echo "=== Required metadata ==="
+          test -s "$PAYLOAD/.work/resolved.txt"
+          test -s "$PAYLOAD/.work/build_set.txt"
+          test -s "$PAYLOAD/.work/tree/uv.lock"
+
+          echo "=== Wheel count ==="
+          find "$PAYLOAD/wheelhouse" -maxdepth 1 -name '*.whl' | wc -l
+
+      # 6. Build TUI and package DEB
+      - name: Build Termux DEB
+        working-directory: hermes-agent
+        run: |
+          set -euo pipefail
+
+          PAYLOAD="$GITHUB_WORKSPACE/termux-build"
+          OUT="$GITHUB_WORKSPACE/packages"
+
+          mkdir -p "$OUT"
+
+          python3 scripts/termux/build.py \
+            --repo "$GITHUB_WORKSPACE/hermes-agent" \
+            --payload "$PAYLOAD" \
+            --out "$OUT" \
+            --commit "$HERMES_COMMIT"
+
+      # 7. Verify package output
+      - name: Verify DEB package
+        run: |
+          set -euo pipefail
+
+          echo "=== Generated packages ==="
+          find "$GITHUB_WORKSPACE/packages" \
+            -maxdepth 1 -name '*.deb' -print
+
+          DEB_COUNT=$(find "$GITHUB_WORKSPACE/packages" \
+            -maxdepth 1 -name '*.deb' | wc -l)
+
+          test "$DEB_COUNT" -gt 0
+
+          echo "=== Package metadata ==="
+          for deb in "$GITHUB_WORKSPACE"/packages/*.deb; do
+            dpkg-deb --info "$deb"
+            sha256sum "$deb"
+          done
+
+      # 8. Save generated DEB
+      - name: Upload Termux DEB
+        uses: actions/upload-artifact@v4
+        with:
+          name: hermes-termux-deb-arm64
+          path: packages/*.deb
+          if-no-files-found: error
+          retention-days: 30
