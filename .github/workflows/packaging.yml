@@ -170,16 +170,17 @@ jobs:
           test -x "$PYTHON"
           test -x "$REAL_PYTHON"
           
-      - name: Inspect application staging
+      - name: Trace application staging
         run: |
-          echo "=== build_deb.sh: staging and container execution ==="
-          sed -n '130,200p' hermes-agent/scripts/termux/build_deb.sh
+          echo "=== build_deb.sh: copy/staging operations ==="
+          grep -n -E 'cp |cp -|rsync|ROOT=|app/|PAYLOAD_ABS' \
+            hermes-agent/scripts/termux/build_deb.sh
 
-          echo "=== termux_build.sh: source and build root ==="
-          sed -n '100,145p' hermes-agent/scripts/termux/termux_build.sh
+          echo "=== build_deb.sh: Docker invocation ==="
+          sed -n '165,200p' hermes-agent/scripts/termux/build_deb.sh
 
-          echo "=== PM source location ==="
-          find hermes-agent -maxdepth 3 -type d -name pm -print
+          echo "=== Patched source line numbers ==="
+          nl -ba hermes-agent/scripts/termux/build_environment.py | sed -n '30,75p'
 
       # 6. Build TUI and package DEB
       - name: Build Termux DEB
