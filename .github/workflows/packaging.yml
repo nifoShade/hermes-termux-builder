@@ -85,9 +85,9 @@ jobs:
           ls -l "$PYTHON"
           readlink -f "$PYTHON" || true
 
-          chmod u+x "$PYTHON"
+          chmod a+x "$PYTHON"
           REAL_PYTHON="$(readlink -f "$PYTHON")"
-          chmod u+x "$REAL_PYTHON"
+          chmod a+x "$REAL_PYTHON"
 
           ls -l "$PYTHON" "$REAL_PYTHON"
           test -x "$PYTHON"
