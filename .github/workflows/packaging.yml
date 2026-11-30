@@ -170,15 +170,16 @@ jobs:
           test -x "$PYTHON"
           test -x "$REAL_PYTHON"
           
-      - name: Inspect PM build handoff
+      - name: Inspect application staging
         run: |
-          echo "=== build_deb.sh location ==="
-          find hermes-agent -path '*/termux/build_deb.sh' -print
+          echo "=== build_deb.sh: staging and container execution ==="
+          sed -n '130,200p' hermes-agent/scripts/termux/build_deb.sh
 
-          echo "=== build_environment references ==="
-          grep -Rn -C 5 "build_environment.py" \
-            hermes-agent/scripts/termux \
-            hermes-agent/app/pm
+          echo "=== termux_build.sh: source and build root ==="
+          sed -n '100,145p' hermes-agent/scripts/termux/termux_build.sh
+
+          echo "=== PM source location ==="
+          find hermes-agent -maxdepth 3 -type d -name pm -print
 
       # 6. Build TUI and package DEB
       - name: Build Termux DEB
