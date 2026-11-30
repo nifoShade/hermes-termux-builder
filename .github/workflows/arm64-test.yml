@@ -20,42 +20,23 @@ jobs:
           repository: NousResearch/hermes-agent
           ref: 64a0dbbceddb39f81e54f01cc83b48d403b40274
           path: hermes-agent
-
-      - name: Verify wheelhouse cache files
-        shell: bash
-        run: |
-          PAYLOAD="$RUNNER_TEMP/termux-build"
-
-          echo "=== Payload ==="
-          ls -lah "$PAYLOAD" || true
-
-          echo "=== Cache files ==="
-          for f in \
-            wheelhouse \
-            index.json \
-            SHA256SUMS \
-            .work/resolved.txt \
-            .work/build_set.txt
-           do
-            if [ -e "$PAYLOAD/$f" ]; then
-            echo "FOUND: $f"
-           else
-            echo "MISSING: $f"
-          fi
-          done
-
-      - name: Save complete wheelhouse cache
-        uses: actions/upload-artifact@v4
+          
+      - name: Restore Android wheelhouse
+        uses: actions/download-artifact@v4
         with:
-          name: hermes-wheelhouse-cache-64a0dbb
-          path: |
-           ${{ runner.temp }}/termux-build/wheelhouse/
-           ${{ runner.temp }}/termux-build/index.json
-           ${{ runner.temp }}/termux-build/SHA256SUMS
-           ${{ runner.temp }}/termux-build/.work/resolved.txt
-           ${{ runner.temp }}/termux-build/.work/build_set.txt
-          if-no-files-found: error
-          retention-days: 30
+          name: hermes-wheelhouse-64a0dbb
+          path: ${{ runner.temp }}/termux-build/wheelhouse
+          run-id: 46363670027
+          github-token: ${{ github.token }}
+
+      - name: Verify restored wheelhouse
+        run: |
+          ls -lh "$RUNNER_TEMP/termux-build/wheelhouse"
+          echo "=== Wheel count ==="
+          find "$RUNNER_TEMP/termux-build/wheelhouse" -name '*.whl' | wc -l
+
+          echo "=== Sample wheels ==="
+          ls "$PAYLOAD/wheelhouse" | head
 
       - name: Inspect ARM64 environment
         run: |
