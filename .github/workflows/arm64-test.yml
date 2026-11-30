@@ -138,4 +138,15 @@ jobs:
           find "$OUT/wheelhouse" -maxdepth 1 -type f -printf '%f\n'
           du -sh "$OUT/wheelhouse"
 
+      - name: Inspect packaging interface
+        run: |
+          cd hermes-agent
 
+          echo "=== Build script usage ==="
+          python3 scripts/termux/build.py --help
+
+          echo "=== Debian builder usage ==="
+          python3 scripts/termux/build_deb.sh --help || true
+
+          echo "=== Packaging scripts ==="
+          ls -lah scripts/termux/
