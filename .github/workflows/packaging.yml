@@ -172,14 +172,18 @@ jobs:
           
       - name: Inspect payload structure
         run: |
-          PAYLOAD="$RUNNER_TEMP/termux-build"
+          PAYLOAD="$GITHUB_WORKSPACE/termux-build"
 
           echo "=== Payload root ==="
           ls -la "$PAYLOAD"
 
-          echo "=== App directories ==="
-          find "$PAYLOAD" -maxdepth 4 \
-            -name build_environment.py -o -name uv.lock
+          echo "=== Relevant files ==="
+          find "$PAYLOAD" -maxdepth 5 \
+            \( -name build_environment.py -o -name uv.lock -o -name facts.json \) \
+            -print
+
+          echo "=== App directory ==="
+          ls -la "$PAYLOAD/app" || true
 
           echo "=== Build arguments ==="
           sed -n '1,100p' hermes-agent/scripts/termux/build.py
