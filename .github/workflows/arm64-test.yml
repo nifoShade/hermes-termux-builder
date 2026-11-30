@@ -56,6 +56,8 @@ jobs:
       - name: Stage remaining Termux packages
         working-directory: hermes-agent
         run: |
+          PAYLOAD="$RUNNER_TEMP/termux-build"
+          
           bash scripts/termux/stage_payload.sh \
             "$PAYLOAD" npm ffmpeg ripgrep
 
@@ -63,6 +65,9 @@ jobs:
         timeout-minutes: 150
         run: |
           cd hermes-agent
+          
+          PAYLOAD="$RUNNER_TEMP/termux-build"
+          
           echo "=== Build Android wheelhouse ==="
           bash scripts/termux/termux_build.sh \
             --repo "$GITHUB_WORKSPACE/hermes-agent" \
@@ -72,6 +77,8 @@ jobs:
       - name: Verify complete payload
         run: |
           set -euo pipefail
+
+          PAYLOAD="$RUNNER_TEMP/termux-build"
 
           echo "=== Payload directories ==="
           for dir in app python node npm uv ffmpeg ripgrep runtime-libs wheelhouse; do
