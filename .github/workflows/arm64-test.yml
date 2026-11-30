@@ -1,0 +1,38 @@
+
+name: ARM64 Build Environment Test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout Hermes
+        uses: actions/checkout@v4
+        with:
+          repository: NousResearch/hermes-agent
+          ref: main
+          path: hermes-agent
+
+      - name: Inspect ARM64 environment
+        run: |
+          echo "=== Architecture ==="
+          uname -m
+
+          echo "=== OS ==="
+          cat /etc/os-release
+
+          echo "=== CPU ==="
+          lscpu
+
+          echo "=== Docker ==="
+          docker --version
+          docker info
+
+          echo "=== Source ==="
+          cd hermes-agent
+          git rev-parse HEAD
+          ls scripts/termux/
