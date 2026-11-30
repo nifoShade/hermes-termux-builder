@@ -21,6 +21,29 @@ jobs:
           ref: 64a0dbbceddb39f81e54f01cc83b48d403b40274
           path: hermes-agent
 
+      - name: Verify wheelhouse cache files
+        shell: bash
+        run: |
+          PAYLOAD="$RUNNER_TEMP/termux-build"
+
+          echo "=== Payload ==="
+          ls -lah "$PAYLOAD" || true
+
+          echo "=== Cache files ==="
+          for f in \
+            wheelhouse \
+            index.json \
+            SHA256SUMS \
+            .work/resolved.txt \
+            .work/build_set.txt
+           do
+            if [ -e "$PAYLOAD/$f" ]; then
+            echo "FOUND: $f"
+           else
+            echo "MISSING: $f"
+          fi
+          done
+
       - name: Save complete wheelhouse cache
         uses: actions/upload-artifact@v4
         with:
