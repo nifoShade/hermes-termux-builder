@@ -96,12 +96,18 @@ jobs:
           echo "=== Stage Node.js ==="
           bash scripts/termux/build_node.sh "$PAYLOAD"
 
+          echo "=== Stage uv ==="
+          bash scripts/termux/termux_pkg_build.sh uv uv "$PAYLOAD"
+
           echo "=== Verify staged payload ==="
           find "$PAYLOAD" -maxdepth 5 -type f \
             \( -name 'python3.14' -o -name 'node' \) -print
 
           echo "=== Payload size ==="
           du -sh "$PAYLOAD"/*
+          
+          echo "=== uv files ==="
+          find "$PAYLOAD/uv" -type f | head -30
 
 
 
