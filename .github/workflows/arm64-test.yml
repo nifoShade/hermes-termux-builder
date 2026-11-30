@@ -45,8 +45,8 @@ jobs:
       - name: Build Termux Python wheelhouse
         timeout-minutes: 150
         run: |
-          cd hermes-agent
-          OUT="$RUNNER_TEMP/termux-build"
+          working-directory: hermes-agent
+          PAYLOAD="$RUNNER_TEMP/termux-build"
           echo "=== Verify staged runtimes ==="
           test -x "$OUT/python/data/data/com.termux/files/usr/bin/python3.14"
           test -f "$OUT/node/data/data/com.termux/files/usr/bin/node"
