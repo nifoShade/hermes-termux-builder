@@ -170,15 +170,15 @@ jobs:
           test -x "$PYTHON"
           test -x "$REAL_PYTHON"
           
-      - name: Verify PM diagnostic patch
+      - name: Inspect PM build handoff
         run: |
-          echo "=== Source diagnostic marker ==="
-          grep -n "PM TOOLCHAIN DIAGNOSTICS" \
-            hermes-agent/scripts/termux/build_environment.py
+          echo "=== build_deb.sh location ==="
+          find hermes-agent -path '*/termux/build_deb.sh' -print
 
-          echo "=== Build script source ==="
-          grep -n "build_environment.py" \
-            scripts/termux/build_deb.sh
+          echo "=== build_environment references ==="
+          grep -Rn -C 5 "build_environment.py" \
+            hermes-agent/scripts/termux \
+            hermes-agent/app/pm
 
       # 6. Build TUI and package DEB
       - name: Build Termux DEB
