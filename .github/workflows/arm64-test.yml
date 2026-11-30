@@ -17,6 +17,12 @@ jobs:
           ref: 64a0dbbceddb39f81e54f01cc83b48d403b40274
           path: hermes-agent
 
+      - name: Locate pip installation commands
+        run: |
+          cd hermes-agent
+          grep -RniE 'python-pip|pip setup|pkg install' \
+            scripts/termux/ --include='*.sh' --include='*.py'
+
       - name: Inspect ARM64 environment
         run: |
           echo "=== Architecture ==="
