@@ -1,10 +1,6 @@
 
 name: ARM64 Build Environment Test
 
-permissions:
-  contents: read
-  actions: read
-
 on:
   workflow_dispatch:
 
@@ -20,39 +16,18 @@ jobs:
           repository: NousResearch/hermes-agent
           ref: 64a0dbbceddb39f81e54f01cc83b48d403b40274
           path: hermes-agent
-          
-      - name: Restore Android wheelhouse
-        uses: actions/download-artifact@v4
-        with:
-          name: hermes-wheelhouse-64a0dbb
-          path: ${{ runner.temp }}/termux-build/wheelhouse
-          run-id: 46363670027
-          github-token: ${{ github.token }}
-
-      - name: Verify restored wheelhouse
-        run: |
-          ls -lh "$RUNNER_TEMP/termux-build/wheelhouse"
-          echo "=== Wheel count ==="
-          find "$RUNNER_TEMP/termux-build/wheelhouse" -name '*.whl' | wc -l
-
-          echo "=== Sample wheels ==="
-          ls "$PAYLOAD/wheelhouse" | head
 
       - name: Inspect ARM64 environment
         run: |
           echo "=== Architecture ==="
           uname -m
-
           echo "=== OS ==="
           cat /etc/os-release
-
           echo "=== CPU ==="
           lscpu
-
           echo "=== Docker ==="
           docker --version
           docker info
-
           echo "=== Source ==="
           cd hermes-agent
           git rev-parse HEAD
@@ -63,96 +38,65 @@ jobs:
           echo "=== Node.js ==="
           node --version
           which node
-
           echo "=== Python ==="
           python3 --version
           which python3
-
-      - name: Inspect Termux build scripts
+      
+      - name: Build Termux Python wheelhouse
+        timeout-minutes: 150
         run: |
           cd hermes-agent
+          OUT="$RUNNER_TEMP/termux-build"
+          echo "=== Verify staged runtimes ==="
+          test -x "$OUT/python/data/data/com.termux/files/usr/bin/python3.14"
+          test -f "$OUT/node/data/data/com.termux/files/usr/bin/node"
+          echo "=== Build Android wheelhouse ==="
+          bash scripts/termux/termux_build.sh \
+            --repo "$GITHUB_WORKSPACE/hermes-agent" \
+            --commit 64a0dbbceddb39f81e54f01cc83b48d403b40274 \
+            --out "$PAYLOAD"
 
-          echo "=== Termux scripts ==="
-          ls -lah scripts/termux/
-
-          echo "=== Build requirements ==="
-          grep -RniE 'node.?js|python|docker|termux-docker|aarch64' \
-            scripts/termux/ | head -100
-
-      
-      - name: Inspect Termux build pipeline
-        run: |
-          cd hermes-agent
-
-          echo "=== All Termux scripts ==="
-          find scripts/termux -maxdepth 1 -type f -printf '%f\n' | sort
-
-          echo "=== Build configuration ==="
-          cat scripts/termux/build_config.sh
-
-          echo "=== Payload staging scripts ==="
-          for f in scripts/termux/build_cpython.sh \
-                   scripts/termux/build_node.sh \
-                   scripts/termux/termux_pkg_build.sh; do
-            echo "--- $f ---"
-            sed -n '1,100p' "$f"
-          done
-
-          echo "=== Current source identity ==="
-          git rev-parse HEAD
-          git describe --tags --always
-
-      
       - name: Stage Termux runtime packages
         timeout-minutes: 20
+        working-directory: hermes-agent
         run: |
-          cd hermes-agent
-
-          PAYLOAD="$RUNNER_TEMP/termux-build"
-          mkdir -p "$PAYLOAD"
-
-          bash scripts/termux/stage_payload.sh \
-           "$PAYLOAD" npm ffmpeg ripgrep
-
-          echo "=== Staged payload ==="
-           for d in python node uv npm ffmpeg ripgrep runtime-libs app wheelhouse; do
-            if [ -d "$PAYLOAD/$d" ]; then
-              echo "OK: $d"
-            else
-              echo "MISSING: $d"
-            fi
-           done
-
-          echo "=== Stage Python 3.14 ==="
           bash scripts/termux/build_cpython.sh "$PAYLOAD"
-
-          echo "=== Stage Node.js ==="
           bash scripts/termux/build_node.sh "$PAYLOAD"
-
-          echo "=== Stage uv ==="
           bash scripts/termux/termux_pkg_build.sh uv uv "$PAYLOAD"
 
-          echo "=== Verify staged payload ==="
-          find "$PAYLOAD" -maxdepth 5 -type f \
-            \( -name 'python3.14' -o -name 'node' \) -print
+      - name: Stage remaining Termux packages
+        working-directory: hermes-agent
+        run: |
+          bash scripts/termux/stage_payload.sh \
+            "$PAYLOAD" npm ffmpeg ripgrep
+
+      - name: Verify complete payload
+        run: |
+          set -euo pipefail
+
+          echo "=== Payload directories ==="
+          for dir in app python node npm uv ffmpeg ripgrep runtime-libs wheelhouse; do
+            test -d "$PAYLOAD/$dir"
+            du -sh "$PAYLOAD/$dir"
+          done
+
+          echo "=== Required metadata ==="
+          test -s "$PAYLOAD/.work/resolved.txt"
+          test -s "$PAYLOAD/.work/build_set.txt"
+          test -s "$PAYLOAD/.work/tree/uv.lock"
+
+          echo "=== Wheel count ==="
+          find "$PAYLOAD/wheelhouse" -maxdepth 1 -name '*.whl' | wc -l
 
           echo "=== Payload size ==="
-          du -sh "$PAYLOAD"/*
-          
-          echo "=== uv files ==="
-          find "$PAYLOAD/uv" -type f | head -30
+          du -sh "$PAYLOAD"
 
-
-      - name: Inspect final packaging prerequisites
-        run: |
-          cd hermes-agent
-
-          echo "=== Wheelhouse cache validation ==="
-          sed -n '1,260p' scripts/termux/wheelhouse_cache.py
-
-          echo "=== Build configuration ==="
-          cat scripts/termux/build_config.sh
-
-          
-
-
+      - name: Save Android wheelhouse
+        uses: actions/upload-artifact@v4
+        with:
+          name: hermes-termux-full-payload-64a0dbb
+          path: ${{ runner.temp }}/termux-build/
+          if-no-files-found: error
+          include-hidden-files: true
+          compression-level: 0
+          retention-days: 30
