@@ -9,9 +9,6 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 180
 
-    env:
-      PAYLOAD: "$RUNNER_TEMP/termux-build"
-
     steps:
       - name: Checkout Hermes
         uses: actions/checkout@v5
@@ -49,6 +46,9 @@ jobs:
         timeout-minutes: 20
         working-directory: hermes-agent
         run: |
+          PAYLOAD="$RUNNER_TEMP/termux-build"
+          mkdir -p "$PAYLOAD"
+          
           bash scripts/termux/build_cpython.sh "$PAYLOAD"
           bash scripts/termux/build_node.sh "$PAYLOAD"
           bash scripts/termux/termux_pkg_build.sh uv uv "$PAYLOAD"
