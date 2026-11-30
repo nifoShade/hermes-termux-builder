@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  test:
+  build:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 180
 
@@ -45,7 +45,7 @@ jobs:
       - name: Build Termux Python wheelhouse
         timeout-minutes: 150
         run: |
-          working-directory: hermes-agent
+          cd hermes-agent
           PAYLOAD="$RUNNER_TEMP/termux-build"
           echo "=== Verify staged runtimes ==="
           test -x "$OUT/python/data/data/com.termux/files/usr/bin/python3.14"
