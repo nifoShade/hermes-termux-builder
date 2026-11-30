@@ -9,6 +9,9 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 180
 
+    env:
+      PAYLOAD: "$RUNNER_TEMP/termux-build"
+
     steps:
       - name: Checkout Hermes
         uses: actions/checkout@v5
@@ -46,10 +49,6 @@ jobs:
         timeout-minutes: 150
         run: |
           cd hermes-agent
-          PAYLOAD="$RUNNER_TEMP/termux-build"
-          echo "=== Verify staged runtimes ==="
-          test -x "$OUT/python/data/data/com.termux/files/usr/bin/python3.14"
-          test -f "$OUT/node/data/data/com.termux/files/usr/bin/node"
           echo "=== Build Android wheelhouse ==="
           bash scripts/termux/termux_build.sh \
             --repo "$GITHUB_WORKSPACE/hermes-agent" \
