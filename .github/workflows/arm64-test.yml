@@ -1,6 +1,10 @@
 
 name: ARM64 Build Environment Test
 
+permissions:
+  contents: read
+  actions: read
+
 on:
   workflow_dispatch:
 
@@ -109,58 +113,34 @@ jobs:
           echo "=== uv files ==="
           find "$PAYLOAD/uv" -type f | head -30
 
-      - name: Build Termux Python wheelhouse
-        timeout-minutes: 150
-        run: |
-          cd hermes-agent
-
-          OUT="$RUNNER_TEMP/termux-build"
-
-          echo "=== Verify staged runtimes ==="
-          test -x "$OUT/python/data/data/com.termux/files/usr/bin/python3.14"
-          test -f "$OUT/node/data/data/com.termux/files/usr/bin/node"
-
-          echo "=== Build Android wheelhouse ==="
-          bash scripts/termux/termux_build.sh \
-            --repo "$GITHUB_WORKSPACE/hermes-agent" \
-            --commit 64a0dbbceddb39f81e54f01cc83b48d403b40274 \
-            --out "$OUT"
-
-          echo "=== Wheelhouse summary ==="
-          find "$OUT/wheelhouse" -maxdepth 1 -type f -printf '%f\n'
-          du -sh "$OUT/wheelhouse"
-
-      - name: Save Android wheelhouse
-        uses: actions/upload-artifact@v4
+      - name: Restore Android wheelhouse
+        uses: actions/download-artifact@v4
         with:
           name: hermes-wheelhouse-64a0dbb
-          path: ${{ runner.temp }}/termux-build/wheelhouse/
-          if-no-files-found: error
-          retention-days: 30
+          path: ${{ runner.temp }}/termux-build/wheelhouse
+          run-id: 46363670027
+          github-token: ${{ github.token }}
 
-      - name: Inspect packaging interface
+      - name: Inspect final packaging prerequisites
         run: |
           cd hermes-agent
 
-          echo "=== Build script usage ==="
-          python3 scripts/termux/build.py --help
-
-          echo "=== Debian builder usage ==="
-          python3 scripts/termux/build_deb.sh --help || true
-
-          echo "=== Packaging scripts ==="
-          ls -lah scripts/termux/
-
-      - name: Inspect packaging implementation
-        run: |
-          cd hermes-agent
-
-          echo "=== build.py ==="
+          echo "=== build.py orchestration ==="
           sed -n '1,240p' scripts/termux/build.py
 
-          echo "=== build_deb.sh ==="
-          sed -n '1,180p' scripts/termux/build_deb.sh
+          echo "=== termux_build.sh stages ==="
+          grep -nE 'wheelhouse|resolved.txt|resolved-reqs|/app|runtime-libs|stage_payload|build_wheels' \
+            scripts/termux/termux_build.sh
 
-          echo "=== stage_payload.sh ==="
-          cat scripts/termux/stage_payload.sh
+          echo "=== Payload directories ==="
+          find "$RUNNER_TEMP/termux-build" -mindepth 1 -maxdepth 1 -type d \
+            -printf '%f\n' | sort
+
+          echo "=== Required files ==="
+          ls -l \
+            "$RUNNER_TEMP/termux-build/python/data/data/com.termux/files/usr/bin/python3.14" \
+            "$RUNNER_TEMP/termux-build/node/data/data/com.termux/files/usr/bin/node" \
+            "$RUNNER_TEMP/termux-build/.work/resolved.txt" \
+            "$RUNNER_TEMP/termux-build/app" 2>&1 || true
+
 
