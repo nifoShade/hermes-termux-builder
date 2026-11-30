@@ -170,23 +170,19 @@ jobs:
           test -x "$PYTHON"
           test -x "$REAL_PYTHON"
           
-      - name: Inspect payload structure
+      - name: Patch payload PM diagnostics
         run: |
-          PAYLOAD="$GITHUB_WORKSPACE/termux-build"
+          SOURCE="hermes-agent/scripts/termux/build_environment.py"
+          TARGET="termux-build/app/scripts/termux/build_environment.py"
 
-          echo "=== Payload root ==="
-          ls -la "$PAYLOAD"
+          test -f "$SOURCE"
+          test -f "$TARGET"
 
-          echo "=== Relevant files ==="
-          find "$PAYLOAD" -maxdepth 5 \
-            \( -name build_environment.py -o -name uv.lock -o -name facts.json \) \
-            -print
+          cp "$SOURCE" "$TARGET"
 
-          echo "=== App directory ==="
-          ls -la "$PAYLOAD/app" || true
-
-          echo "=== Build arguments ==="
-          sed -n '1,100p' hermes-agent/scripts/termux/build.py
+          echo "=== Verify diagnostic patch in actual payload ==="
+          grep -n "PM TOOLCHAIN DIAGNOSTICS" "$TARGET"
+          
 
       # 6. Build TUI and package DEB
       - name: Build Termux DEB
