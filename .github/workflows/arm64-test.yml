@@ -36,3 +36,23 @@ jobs:
           cd hermes-agent
           git rev-parse HEAD
           ls scripts/termux/
+
+        - name: Check Node.js and Python
+          run: |
+            echo "=== Node.js ==="
+            node --version
+            which node
+
+            echo "=== Python ==="
+            python3 --version
+
+        - name: Inspect Termux build scripts
+          run: |
+            cd hermes-agent
+
+            echo "=== Termux scripts ==="
+            ls -lah scripts/termux/
+
+            echo "=== Build requirements ==="
+            grep -RniE 'node.?js|python|docker|termux-docker|aarch64' \
+              scripts/termux/ | head -100
