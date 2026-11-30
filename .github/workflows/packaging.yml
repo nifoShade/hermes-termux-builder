@@ -29,6 +29,20 @@ jobs:
           ref: 64a0dbbceddb39f81e54f01cc83b48d403b40274
           path: hermes-agent
 
+      - name: Inspect PM toolchain implementation
+        run: |
+          echo "=== pm/_uv.py ==="
+          sed -n '1,180p' hermes-agent/pm/_uv.py
+
+          echo "=== pm/operations.py ==="
+          sed -n '1,150p' hermes-agent/pm/operations.py
+
+          echo "=== record_tools implementation ==="
+          grep -R -n -A70 -B10 "def record_tools" hermes-agent/scripts/bundles
+
+          echo "=== current_target implementation ==="
+          grep -R -n -A40 -B10 "def current_target" hermes-agent/pm
+
       - name: Inspect Hermes source
         run: |
           echo "=== Checked-out source ==="
