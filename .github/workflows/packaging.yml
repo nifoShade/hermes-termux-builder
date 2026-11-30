@@ -35,6 +35,11 @@ jobs:
         with:
           node-version: 22
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
       # 4. Download previously built complete payload
       - name: Restore complete Termux payload
         uses: actions/download-artifact@v4
