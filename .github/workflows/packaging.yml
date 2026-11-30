@@ -29,6 +29,14 @@ jobs:
           ref: 64a0dbbceddb39f81e54f01cc83b48d403b40274
           path: hermes-agent
 
+      - name: Inspect Hermes source
+        run: |
+          echo "=== Checked-out source ==="
+          ls -l hermes-agent/scripts/termux/build_environment.py
+          sed -n '1,100p' hermes-agent/scripts/termux/build_environment.py
+          echo "=== PM tool staging ==="
+          grep -R -n "def stage_manager_runtime\|def _toolchain\|def record_tools" hermes-agent/pm
+
       # 3. Prepare Node.js for TUI compilation
       - name: Setup Node.js
         uses: actions/setup-node@v5
