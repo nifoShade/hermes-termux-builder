@@ -125,22 +125,12 @@ jobs:
         run: |
           cd hermes-agent
 
-          echo "=== build.py orchestration ==="
-          sed -n '1,240p' scripts/termux/build.py
+          echo "=== Wheelhouse cache validation ==="
+          sed -n '1,260p' scripts/termux/wheelhouse_cache.py
 
-          echo "=== termux_build.sh stages ==="
-          grep -nE 'wheelhouse|resolved.txt|resolved-reqs|/app|runtime-libs|stage_payload|build_wheels' \
-            scripts/termux/termux_build.sh
+          echo "=== Build configuration ==="
+          cat scripts/termux/build_config.sh
 
-          echo "=== Payload directories ==="
-          find "$RUNNER_TEMP/termux-build" -mindepth 1 -maxdepth 1 -type d \
-            -printf '%f\n' | sort
-
-          echo "=== Required files ==="
-          ls -l \
-            "$RUNNER_TEMP/termux-build/python/data/data/com.termux/files/usr/bin/python3.14" \
-            "$RUNNER_TEMP/termux-build/node/data/data/com.termux/files/usr/bin/node" \
-            "$RUNNER_TEMP/termux-build/.work/resolved.txt" \
-            "$RUNNER_TEMP/termux-build/app" 2>&1 || true
+          
 
 
