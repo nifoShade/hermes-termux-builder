@@ -183,6 +183,19 @@ jobs:
           echo "=== Verify diagnostic patch in actual payload ==="
           grep -n "PM TOOLCHAIN DIAGNOSTICS" "$TARGET"
           
+      - name: Inspect PM UV lookup implementation
+        run: |
+          echo "=== _installed_location implementation ==="
+          grep -n -A65 -B10 "def _installed_location" hermes-agent/pm/install.py
+
+          echo "=== Store entry implementation ==="
+          grep -n -A35 -B5 "def entry" hermes-agent/pm/store.py
+
+          echo "=== Facts implementation ==="
+          grep -n -A45 -B5 "class Facts" hermes-agent/pm/lock.py
+
+          echo "=== UV payload structure ==="
+          find termux-build/uv -maxdepth 5 -type f -o -type l | head -60
 
       # 6. Build TUI and package DEB
       - name: Build Termux DEB
