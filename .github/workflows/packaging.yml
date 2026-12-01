@@ -183,22 +183,23 @@ jobs:
           echo "=== Verify diagnostic patch in actual payload ==="
           grep -n "PM TOOLCHAIN DIAGNOSTICS" "$TARGET"
 
-      - name: Diagnose staged Python and UV
+      - name: Inspect PM extraction and permission handling
         run: |
-          echo "=== Actual payload layout ==="
-          find termux-build/payload -maxdepth 9 -type f \
-            \( -name 'python*' -o -name 'uv' -o -name 'uvx' \) \
-            -printf '%M %s %p\n'
+          echo "=== termux_pkg_build.sh ==="
+          sed -n '1,280p' hermes-agent/scripts/termux/termux_pkg_build.sh
 
-          echo "=== Executable permissions ==="
-          stat -c '%A %a %n' \
-            termux-build/payload/python/data/data/com.termux/files/usr/bin/* \
-            termux-build/payload/uv/data/data/com.termux/files/usr/bin/*
+          echo "=== PM _installed_location implementation ==="
+          grep -Rnl 'def _installed_location' hermes-agent | while read f; do
+          echo "--- $f ---"
+          grep -n -A100 -B15 'def _installed_location' "$f"
+          done
 
-          echo "=== Staging recipes ==="
-          grep -n -A20 -B5 'termux-payload' justfile
+          echo "=== PM runtime root resolution ==="
+          grep -RniE 'HERMES_RUNTIME_DIR|runtime_roots|roots=' \
+            hermes-agent/pm hermes-agent/src/pm 2>/dev/null | head -150
 
-          echo "=== Artifact retrieval implementation ==="
-          sed -n '1,280p' scripts/ci/archive_inputs.py
+          echo "=== Build workflow ordering ==="
+          grep -n -A12 -B8 -E 'build_uv|stage_payload|build_environment|prepare-tools|assemble' \
+            .github/workflows/*.yml
 
 
