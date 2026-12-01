@@ -185,20 +185,24 @@ jobs:
 
       - name: Inspect UV staging
         run: |
-          echo "=== UV staging marker ==="
-          cat termux-build/uv/.pm-stage-pin.json
+          echo "=== Actual staging scripts ==="
+          find hermes-agent/scripts/termux -maxdepth 2 -type f -print
 
-          echo "=== UV directory ==="
-          ls -laR termux-build/uv | head -100
+          echo "=== Python staging tree ==="
+          find termux-build/python -maxdepth 7 -type f -printf '%M %s %p\n' | head -60
 
-          echo "=== Python directory comparison ==="
-          find termux-build/python -maxdepth 6 \
-            \( -type f -o -type l \) -print | head -40
+          echo "=== UV executable permissions ==="
+          stat -c '%A %a %s %n' \
+            termux-build/uv/data/data/com.termux/files/usr/bin/uv \
+            termux-build/uv/data/data/com.termux/files/usr/bin/uvx
 
-          echo "=== UV staging implementation ==="
-          grep -R -n -E "pm-stage-pin|stage_payload|uv" \
-            scripts/termux/stage_payload.sh scripts/termux \
-            | head -100
+          echo "=== UV staging references ==="
+          grep -RniE 'stage_payload|uv-stage|uvx|_installed_location' \
+            hermes-agent/scripts/termux hermes-agent/scripts 2>/dev/null | head -100
+
+          echo "=== PM UV installation logic ==="
+          grep -RniE 'uv.*(install|binary|path)|_installed_location' \
+            hermes-agent/src hermes-agent/scripts 2>/dev/null | head -100
 
       # 6. Build TUI and package DEB
       - name: Build Termux DEB
