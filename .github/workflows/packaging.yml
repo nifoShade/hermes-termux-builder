@@ -183,20 +183,22 @@ jobs:
           echo "=== Verify diagnostic patch in actual payload ==="
           grep -n "PM TOOLCHAIN DIAGNOSTICS" "$TARGET"
 
-      - name: Inspect Termux payload staging
+      - name: Diagnose staged Python and UV
         run: |
-          echo "=== stage_payload.sh ==="
-          sed -n '1,240p' hermes-agent/scripts/termux/stage_payload.sh
+          echo "=== Actual payload layout ==="
+          find termux-build/payload -maxdepth 9 -type f \
+            \( -name 'python*' -o -name 'uv' -o -name 'uvx' \) \
+            -printf '%M %s %p\n'
 
-          echo "=== build_uv.sh ==="
-          sed -n '1,240p' hermes-agent/scripts/termux/build_uv.sh
+          echo "=== Executable permissions ==="
+          stat -c '%A %a %n' \
+            termux-build/payload/python/data/data/com.termux/files/usr/bin/* \
+            termux-build/payload/uv/data/data/com.termux/files/usr/bin/*
 
-          echo "=== build_environment.py ==="
-          sed -n '1,180p' hermes-agent/scripts/termux/build_environment.py
+          echo "=== Staging recipes ==="
+          grep -n -A20 -B5 'termux-payload' justfile
 
-          echo "=== PM staging references ==="
-          grep -RniE 'pm-stage-pin|stage_payload|chmod|_installed_location' \
-            hermes-agent/scripts/termux \
-            hermes-agent/src/pm 2>/dev/null | head -150
+          echo "=== Artifact retrieval implementation ==="
+          sed -n '1,280p' scripts/ci/archive_inputs.py
 
 
