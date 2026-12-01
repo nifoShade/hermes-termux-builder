@@ -183,69 +183,20 @@ jobs:
           echo "=== Verify diagnostic patch in actual payload ==="
           grep -n "PM TOOLCHAIN DIAGNOSTICS" "$TARGET"
 
-      - name: Inspect UV staging
+      - name: Inspect Termux payload staging
         run: |
-          echo "=== Actual staging scripts ==="
-          find hermes-agent/scripts/termux -maxdepth 2 -type f -print
+          echo "=== stage_payload.sh ==="
+          sed -n '1,240p' hermes-agent/scripts/termux/stage_payload.sh
 
-          echo "=== Python staging tree ==="
-          find termux-build/python -maxdepth 7 -type f -printf '%M %s %p\n' | head -60
+          echo "=== build_uv.sh ==="
+          sed -n '1,240p' hermes-agent/scripts/termux/build_uv.sh
 
-          echo "=== UV executable permissions ==="
-          stat -c '%A %a %s %n' \
-            termux-build/uv/data/data/com.termux/files/usr/bin/uv \
-            termux-build/uv/data/data/com.termux/files/usr/bin/uvx
+          echo "=== build_environment.py ==="
+          sed -n '1,180p' hermes-agent/scripts/termux/build_environment.py
 
-          echo "=== UV staging references ==="
-          grep -RniE 'stage_payload|uv-stage|uvx|_installed_location' \
-            hermes-agent/scripts/termux hermes-agent/scripts 2>/dev/null | head -100
+          echo "=== PM staging references ==="
+          grep -RniE 'pm-stage-pin|stage_payload|chmod|_installed_location' \
+            hermes-agent/scripts/termux \
+            hermes-agent/src/pm 2>/dev/null | head -150
 
-          echo "=== PM UV installation logic ==="
-          grep -RniE 'uv.*(install|binary|path)|_installed_location' \
-            hermes-agent/src hermes-agent/scripts 2>/dev/null | head -100
 
-      # 6. Build TUI and package DEB
-      - name: Build Termux DEB
-        working-directory: hermes-agent
-        run: |
-          set -euo pipefail
-
-          PAYLOAD="$GITHUB_WORKSPACE/termux-build"
-          OUT="$GITHUB_WORKSPACE/packages"
-
-          mkdir -p "$OUT"
-
-          python3 scripts/termux/build.py \
-            --repo "$GITHUB_WORKSPACE/hermes-agent" \
-            --payload "$PAYLOAD" \
-            --out "$OUT" \
-            --commit "$HERMES_COMMIT"
-
-      # 7. Verify package output
-      - name: Verify DEB package
-        run: |
-          set -euo pipefail
-
-          echo "=== Generated packages ==="
-          find "$GITHUB_WORKSPACE/packages" \
-            -maxdepth 1 -name '*.deb' -print
-
-          DEB_COUNT=$(find "$GITHUB_WORKSPACE/packages" \
-            -maxdepth 1 -name '*.deb' | wc -l)
-
-          test "$DEB_COUNT" -gt 0
-
-          echo "=== Package metadata ==="
-          for deb in "$GITHUB_WORKSPACE"/packages/*.deb; do
-            dpkg-deb --info "$deb"
-            sha256sum "$deb"
-          done
-
-      # 8. Save generated DEB
-      - name: Upload Termux DEB
-        uses: actions/upload-artifact@v4
-        with:
-          name: hermes-termux-deb-arm64
-          path: packages/*.deb
-          if-no-files-found: error
-          retention-days: 30
