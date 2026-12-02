@@ -29,83 +29,6 @@ jobs:
           ref: 64a0dbbceddb39f81e54f01cc83b48d403b40274
           path: hermes-agent
 
-      - name: Inspect PM toolchain implementation
-        run: |
-          echo "=== pm/_uv.py ==="
-          sed -n '1,180p' hermes-agent/pm/_uv.py
-
-          echo "=== pm/operations.py ==="
-          sed -n '1,150p' hermes-agent/pm/operations.py
-
-          echo "=== record_tools implementation ==="
-          grep -R -n -A70 -B10 "def record_tools" hermes-agent/scripts/bundles
-
-          echo "=== current_target implementation ==="
-          grep -R -n -A40 -B10 "def current_target" hermes-agent/pm
-
-      - name: Inspect Hermes source
-        run: |
-          echo "=== Checked-out source ==="
-          ls -l hermes-agent/scripts/termux/build_environment.py
-          sed -n '1,100p' hermes-agent/scripts/termux/build_environment.py
-          echo "=== PM tool staging ==="
-          grep -R -n "def stage_manager_runtime\|def _toolchain\|def record_tools" hermes-agent/pm
-
-
-      - name: Instrument PM toolchain diagnostics
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-
-          path = Path("hermes-agent/scripts/termux/build_environment.py")
-          source = path.read_text()
-
-          needle = "    manager = stage_manager_runtime(\n"
-
-          diagnostic = '''    import platform
-              import sys
-              from pm.store import current_target, _is_bionic_libc
-              from pm.paths import lockfile_path
-              from pm.install import _lockfile, _installed_location
-              from pm.registry import get_package
-
-              print("=== PM TOOLCHAIN DIAGNOSTICS ===", flush=True)
-              print("Platform:", sys.platform, flush=True)
-              print("Machine:", platform.machine(), flush=True)
-              print("Bionic:", _is_bionic_libc(), flush=True)
-              print("Detected target:", current_target(), flush=True)
-              print("Expected target: linux-arm64-bionic", flush=True)
-              print("Lockfile path:", lockfile_path(), flush=True)
-              print("Lockfile exists:", lockfile_path().is_file(), flush=True)
-              print("Runtime directory:", os.environ.get("HERMES_RUNTIME_DIR"), flush=True)
-
-              lock = _lockfile()
-              target = current_target()
-
-              for name in ("python", "uv"):
-                  package = get_package(name)
-                  print(f"--- {name} ---", flush=True)
-                  print("Tool directory:", (root / "tools" / name).resolve(), flush=True)
-                  print("Tool directory exists:", (root / "tools" / name).is_dir(), flush=True)
-                  print("Installed location:", _installed_location(package, lock, target), flush=True)
-                  print("Pinned version:", lock.version(name), flush=True)
-                  print("Target artifacts:", lock.artifacts(name, target), flush=True)
-
-              facts = root / "tools" / "facts.json"
-              print("Facts file exists:", facts.is_file(), flush=True)
-              if facts.is_file():
-                  print("Facts contents:", facts.read_text(), flush=True)
-
-          '''
-
-          if needle not in source:
-              raise SystemExit("Could not locate stage_manager_runtime insertion point")
-
-          path.write_text(source.replace(needle, diagnostic + needle, 1))
-          print("PM diagnostics inserted successfully")
-          PY
-
-
       # 3. Prepare Node.js for TUI compilation
       - name: Setup Node.js
         uses: actions/setup-node@v5
@@ -153,53 +76,73 @@ jobs:
           echo "=== Wheel count ==="
           find "$PAYLOAD/wheelhouse" -maxdepth 1 -name '*.whl' | wc -l
 
-      - name: Restore Python executable permissions
+      # 6. The artifact restore drops executable bits on every staged tree.
+      # PM treats a non-executable uv as not installed, and
+      # stage_manager_runtime aborts with "stage pinned tools before building
+      # the manager runtime" (run 46562880202 step 15).
+      - name: Restore payload executable permissions
         run: |
           set -euxo pipefail
           PAYLOAD="$GITHUB_WORKSPACE/termux-build"
-          PYTHON="$PAYLOAD/python/data/data/com.termux/files/usr/bin/python3.14"
+          PYTHON_BIN="$PAYLOAD/python/data/data/com.termux/files/usr/bin"
+          UV_BIN="$PAYLOAD/uv/data/data/com.termux/files/usr/bin"
+          NODE_BIN="$PAYLOAD/node/data/data/com.termux/files/usr/bin"
 
-          ls -l "$PYTHON"
-          readlink -f "$PYTHON" || true
-
-          chmod a+x "$PYTHON"
-          REAL_PYTHON="$(readlink -f "$PYTHON")"
-          chmod a+x "$REAL_PYTHON"
-
-          ls -l "$PYTHON" "$REAL_PYTHON"
-          test -x "$PYTHON"
-          test -x "$REAL_PYTHON"
-          
-      - name: Patch payload PM diagnostics
-        run: |
-          SOURCE="hermes-agent/scripts/termux/build_environment.py"
-          TARGET="termux-build/app/scripts/termux/build_environment.py"
-
-          test -f "$SOURCE"
-          test -f "$TARGET"
-
-          cp "$SOURCE" "$TARGET"
-
-          echo "=== Verify diagnostic patch in actual payload ==="
-          grep -n "PM TOOLCHAIN DIAGNOSTICS" "$TARGET"
-
-      - name: Inspect PM extraction and permission handling
-        run: |
-          echo "=== termux_pkg_build.sh ==="
-          sed -n '1,280p' hermes-agent/scripts/termux/termux_pkg_build.sh
-
-          echo "=== PM _installed_location implementation ==="
-          grep -Rnl 'def _installed_location' hermes-agent | while read f; do
-          echo "--- $f ---"
-          grep -n -A100 -B15 'def _installed_location' "$f"
+          for dir in "$PYTHON_BIN" "$UV_BIN" "$NODE_BIN"; do
+            test -d "$dir"
+            find "$dir" -maxdepth 1 \( -type f -o -type l \) -exec chmod a+x {} +
           done
 
-          echo "=== PM runtime root resolution ==="
-          grep -RniE 'HERMES_RUNTIME_DIR|runtime_roots|roots=' \
-            hermes-agent/pm hermes-agent/src/pm 2>/dev/null | head -150
+          ls -l "$UV_BIN"/uv "$UV_BIN"/uvx
+          ls -l "$PYTHON_BIN"/python3.14 "$NODE_BIN"/node
 
-          echo "=== Build workflow ordering ==="
-          grep -n -A12 -B8 -E 'build_uv|stage_payload|build_environment|prepare-tools|assemble' \
-            .github/workflows/*.yml
+          test -x "$UV_BIN/uv"
+          test -x "$UV_BIN/uvx"
+          test -x "$PYTHON_BIN/python3.14"
+          test -x "$NODE_BIN/node"
 
+      # 7. Build TUI and package DEB
+      - name: Build Termux DEB
+        working-directory: hermes-agent
+        run: |
+          set -euo pipefail
 
+          PAYLOAD="$GITHUB_WORKSPACE/termux-build"
+          OUT="$GITHUB_WORKSPACE/packages"
+
+          mkdir -p "$OUT"
+
+          python3 scripts/termux/build.py \
+            --repo "$GITHUB_WORKSPACE/hermes-agent" \
+            --payload "$PAYLOAD" \
+            --out "$OUT" \
+            --commit "$HERMES_COMMIT"
+
+      # 8. Verify package output
+      - name: Verify DEB package
+        run: |
+          set -euo pipefail
+
+          echo "=== Generated packages ==="
+          find "$GITHUB_WORKSPACE/packages" \
+            -maxdepth 1 -name '*.deb' -print
+
+          DEB_COUNT=$(find "$GITHUB_WORKSPACE/packages" \
+            -maxdepth 1 -name '*.deb' | wc -l)
+
+          test "$DEB_COUNT" -gt 0
+
+          echo "=== Package metadata ==="
+          for deb in "$GITHUB_WORKSPACE"/packages/*.deb; do
+            dpkg-deb --info "$deb"
+            sha256sum "$deb"
+          done
+
+      # 9. Save generated DEB
+      - name: Upload Termux DEB
+        uses: actions/upload-artifact@v4
+        with:
+          name: hermes-termux-deb-arm64
+          path: packages/*.deb
+          if-no-files-found: error
+          retention-days: 30
