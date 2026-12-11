@@ -66,7 +66,8 @@ jobs:
           set -euo pipefail
           bash scripts/termux/termux_build.sh \
             --repo "$GITHUB_WORKSPACE/hermes-agent" \
-            --commit "$HERMES_COMMIT" \
+            --tag "$HERMES_TAG" \
+            --release-commit "$HERMES_COMMIT" \
             --out "$RUNNER_TEMP/termux-build"
 
       - name: Verify payload
@@ -81,6 +82,16 @@ jobs:
           test -s "$PAYLOAD/.work/tree/uv.lock"
           echo "Wheels: $(find "$PAYLOAD/wheelhouse" -maxdepth 1 -name '*.whl' | wc -l)"
 
+      - name: Save Android wheelhouse
+        uses: actions/upload-artifact@v4
+        with:
+          name: hermes-termux-full-payload-750c82d
+          path: ${{ runner.temp }}/termux-build/
+          if-no-files-found: error
+          include-hidden-files: true
+          compression-level: 0
+          retention-days: 10
+      
       - name: Build Termux DEB
         working-directory: hermes-agent
         run: |
@@ -91,7 +102,8 @@ jobs:
             --repo "$GITHUB_WORKSPACE/hermes-agent" \
             --payload "$RUNNER_TEMP/termux-build" \
             --out "$OUT" \
-            --commit "$HERMES_COMMIT"
+            --tag "$HERMES_TAG" \
+            --release-commit "$HERMES_COMMIT"
 
       - name: Verify DEB version
         run: |
