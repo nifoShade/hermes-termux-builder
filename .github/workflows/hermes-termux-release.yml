@@ -1,0 +1,118 @@
+name: Hermes Termux ARM64 Release Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Hermes release tag to build
+        required: true
+        default: v1.0.2
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 240
+    env:
+      HERMES_TAG: ${{ inputs.tag }}
+
+    steps:
+      - name: Checkout Hermes at release tag
+        uses: actions/checkout@v6
+        with:
+          repository: NousResearch/hermes-agent
+          ref: refs/tags/${{ inputs.tag }}
+          path: hermes-agent
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Resolve tag and check version
+        working-directory: hermes-agent
+        run: |
+          set -euo pipefail
+          COMMIT=$(git rev-parse "refs/tags/$HERMES_TAG^{commit}")
+          echo "HERMES_COMMIT=$COMMIT" >> "$GITHUB_ENV"
+          echo "$HERMES_TAG -> $COMMIT"
+          git tag --points-at HEAD | grep -qx "$HERMES_TAG"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 26
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.15.0
+
+      - name: Stage Termux runtime and packages
+        timeout-minutes: 30
+        working-directory: hermes-agent
+        run: |
+          set -euo pipefail
+          PAYLOAD="$RUNNER_TEMP/termux-build"
+          mkdir -p "$PAYLOAD"
+          bash scripts/termux/build_cpython.sh "$PAYLOAD"
+          bash scripts/termux/build_node.sh "$PAYLOAD"
+          bash scripts/termux/termux_pkg_build.sh uv uv "$PAYLOAD"
+          bash scripts/termux/stage_payload.sh "$PAYLOAD" npm ffmpeg ripgrep
+
+      - name: Build Android wheelhouse
+        timeout-minutes: 150
+        working-directory: hermes-agent
+        run: |
+          set -euo pipefail
+          bash scripts/termux/termux_build.sh \
+            --repo "$GITHUB_WORKSPACE/hermes-agent" \
+            --commit "$HERMES_COMMIT" \
+            --out "$RUNNER_TEMP/termux-build"
+
+      - name: Verify payload
+        run: |
+          set -euo pipefail
+          PAYLOAD="$RUNNER_TEMP/termux-build"
+          for dir in app python node npm uv ffmpeg ripgrep runtime-libs wheelhouse; do
+            test -d "$PAYLOAD/$dir"
+          done
+          test -s "$PAYLOAD/.work/resolved.txt"
+          test -s "$PAYLOAD/.work/build_set.txt"
+          test -s "$PAYLOAD/.work/tree/uv.lock"
+          echo "Wheels: $(find "$PAYLOAD/wheelhouse" -maxdepth 1 -name '*.whl' | wc -l)"
+
+      - name: Build Termux DEB
+        working-directory: hermes-agent
+        run: |
+          set -euo pipefail
+          OUT="$GITHUB_WORKSPACE/packages"
+          mkdir -p "$OUT"
+          python3 scripts/termux/build.py \
+            --repo "$GITHUB_WORKSPACE/hermes-agent" \
+            --payload "$RUNNER_TEMP/termux-build" \
+            --out "$OUT" \
+            --commit "$HERMES_COMMIT"
+
+      - name: Verify DEB version
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          debs=("$GITHUB_WORKSPACE"/packages/*.deb)
+          test ${#debs[@]} -gt 0
+          for deb in "${debs[@]}"; do
+            version=$(dpkg-deb -f "$deb" Version)
+            echo "$(basename "$deb"): version $version"
+            case "$version" in
+              1.0.2*) ;;
+              *) echo "Unexpected version: $version"; exit 1 ;;
+            esac
+            sha256sum "$deb"
+          done
+
+      - name: Upload Termux DEB
+        uses: actions/upload-artifact@v4
+        with:
+          name: hermes-termux-deb-${{ inputs.tag }}-arm64
+          path: packages/*.deb
+          if-no-files-found: error
+          retention-days: 30
