@@ -1,0 +1,46 @@
+name: Strata ARM64 Packaging
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  package:
+    name: Build Strata for ARM64
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        target: [aarch64-unknown-linux-gnu]
+
+    steps:
+
+      # Checkout exact Strata source revision
+      - name: Checkout Strata source
+        uses: actions/checkout@v5
+        with:
+          repository: stratalab/strata-inference
+          ref: main
+          path: strata-inference
+
+      - name: Install Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          toolchain: stable
+          target: ${{ matrix.target }}
+
+      - name: Build release binary
+        run: cargo build --release --target ${{ matrix.target }}
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: strata-generate-aarch64-q4_0
+          path: release/strata-generate
+          if-no-files-found: error
+          retention-days: 10
+   
+
