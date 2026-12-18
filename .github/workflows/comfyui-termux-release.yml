@@ -1,0 +1,168 @@
+name: ComfyUI Termux ARM64 Release Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: ComfyUI release tag to build
+        required: true
+        default: v0.3.0
+
+permissions:
+  contents: read
+
+env:
+  PREFIX: /data/data/com.termux/files/usr
+  COMFY_TAG: ${{ inputs.tag }}
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 240
+
+    steps:
+      - name: Checkout ComfyUI at release tag
+        uses: actions/checkout@v5
+        with:
+          repository: comfyanonymous/ComfyUI
+          ref: refs/tags/${{ inputs.tag }}
+          path: ComfyUI
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Resolve tag and commit
+        working-directory: ComfyUI
+        run: |
+          set -euo pipefail
+          COMMIT=$(git rev-parse "refs/tags/$COMFY_TAG^{commit}")
+          echo "COMFY_COMMIT=$COMMIT" >> "$GITHUB_ENV"
+          echo "COMFY_VERSION=${COMFY_TAG#v}" >> "$GITHUB_ENV"
+          git tag --points-at HEAD | grep -qx "$COMFY_TAG"
+
+      - name: Write build scripts
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          cat > "$RUNNER_TEMP/build_in_termux.sh" <<'EOS'
+          #!/data/data/com.termux/files/usr/bin/bash
+          set -euo pipefail
+          export ANDROID_API_LEVEL=24
+          export CXXFLAGS="-lpthread -D__ANDROID_API__=24"
+          yes | pkg upgrade -y
+          pkg install -y tur-repo
+          pkg install -y python python-pip python-numpy rust clang cmake ninja \
+            make binutils patchelf pkg-config libffi openssl libjpeg-turbo libpng \
+            libwebp freetype ffmpeg libsentencepiece protobuf
+          # torch/torchvision come from Termux packages, not PyPI (glibc wheels do not run on bionic)
+          pkg install -y python-torch python-torchvision || echo "torch packages unavailable, left as runtime Depends"
+          pip install -U pip wheel setuptools maturin build
+
+          SRC=/work/ComfyUI
+          WH=/work/out/wheelhouse
+          mkdir -p "$WH"
+
+          # Native/Rust packages built against bionic
+          pip wheel --no-deps --no-binary :all: -w "$WH" \
+            tokenizers safetensors sentencepiece av
+
+          # Remaining requirements; torch family excluded
+          grep -viE '^(torch|torchvision|torchsde|numpy)\b|^#|^$' "$SRC/requirements.txt" > /tmp/req.txt
+          pip wheel -r /tmp/req.txt -w "$WH" --find-links "$WH" || true
+          pip wheel torchsde -w "$WH" --no-deps || true
+          ls "$WH" | wc -l
+
+          # Stage package tree
+          ROOT=/work/out/deb
+          rm -rf "$ROOT"
+          mkdir -p "$ROOT$PREFIX/lib/comfyui" "$ROOT$PREFIX/share/comfyui/wheelhouse" \
+                   "$ROOT$PREFIX/bin" "$ROOT/DEBIAN"
+          cp -a "$SRC"/. "$ROOT$PREFIX/lib/comfyui/"
+          rm -rf "$ROOT$PREFIX/lib/comfyui/.git" "$ROOT$PREFIX/lib/comfyui/.github"
+          cp "$WH"/*.whl "$ROOT$PREFIX/share/comfyui/wheelhouse/"
+          printf '%s\n' "$COMFY_COMMIT" > "$ROOT$PREFIX/lib/comfyui/.release-commit"
+
+          cat > "$ROOT$PREFIX/bin/comfyui" <<'EOL'
+          #!/data/data/com.termux/files/usr/bin/bash
+          export COMFYUI_HOME="${COMFYUI_HOME:-$HOME/comfyui-data}"
+          mkdir -p "$COMFYUI_HOME"/{models,input,output,user}
+          exec python /data/data/com.termux/files/usr/lib/comfyui/main.py \
+            --cpu --base-directory "$COMFYUI_HOME" "$@"
+          EOL
+          chmod 755 "$ROOT$PREFIX/bin/comfyui"
+
+          cat > "$ROOT/DEBIAN/postinst" <<'EOL'
+          #!/data/data/com.termux/files/usr/bin/bash
+          set -e
+          P=/data/data/com.termux/files/usr
+          pip install --no-index --find-links "$P/share/comfyui/wheelhouse" \
+            --no-deps "$P"/share/comfyui/wheelhouse/*.whl
+          EOL
+          chmod 755 "$ROOT/DEBIAN/postinst"
+
+          SIZE=$(du -sk "$ROOT$PREFIX" | cut -f1)
+          cat > "$ROOT/DEBIAN/control" <<EOL
+          Package: comfyui
+          Version: $COMFY_VERSION
+          Architecture: aarch64
+          Maintainer: Nifos
+          Installed-Size: $SIZE
+          Depends: python, python-numpy, python-pip, ffmpeg, libjpeg-turbo, libpng, libwebp, libsentencepiece, openssl, libffi
+          Recommends: python-torch, python-torchvision
+          Homepage: https://github.com/comfyanonymous/ComfyUI
+          Description: ComfyUI node-based Stable Diffusion GUI for Termux (CPU)
+          EOL
+          sed -i 's/^ *//' "$ROOT/DEBIAN/control"
+          dpkg-deb --build --root-owner-group "$ROOT" "/work/out/comfyui_${COMFY_VERSION}_aarch64.deb"
+          EOS
+          chmod +x "$RUNNER_TEMP/build_in_termux.sh"
+
+      - name: Build wheels and DEB in Termux container
+        timeout-minutes: 180
+        run: |
+          set -euo pipefail
+          docker run --rm --platform linux/arm64 \
+            -e COMFY_COMMIT -e COMFY_VERSION -e PREFIX \
+            -v "$GITHUB_WORKSPACE/ComfyUI:/work/ComfyUI" \
+            -v "$RUNNER_TEMP/out:/work/out" \
+            -v "$RUNNER_TEMP/build_in_termux.sh:/work/build.sh:ro" \
+            termux/termux-docker:aarch64 \
+            /data/data/com.termux/files/usr/bin/bash /work/build.sh
+
+      - name: Verify payload
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/out"
+          test -d "$OUT/wheelhouse"
+          for w in tokenizers safetensors sentencepiece av; do
+            ls "$OUT/wheelhouse" | grep -qi "^$w-" || { echo "missing $w"; exit 1; }
+          done
+          echo "Wheels: $(find "$OUT/wheelhouse" -name '*.whl' | wc -l)"
+
+      - name: Save Android wheelhouse
+        uses: actions/upload-artifact@v4
+        with:
+          name: comfyui-termux-wheelhouse-${{ inputs.tag }}
+          path: ${{ runner.temp }}/out/wheelhouse/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 10
+
+      - name: Verify DEB version
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          debs=("$RUNNER_TEMP"/out/*.deb)
+          test ${#debs[@]} -gt 0
+          for deb in "${debs[@]}"; do
+            version=$(dpkg-deb -f "$deb" Version)
+            echo "$(basename "$deb"): version $version"
+            [ "$version" = "$COMFY_VERSION" ] || { echo "Unexpected version"; exit 1; }
+            sha256sum "$deb"
+          done
+
+      - name: Upload Termux DEB
+        uses: actions/upload-artifact@v4
+        with:
+          name: comfyui-termux-deb-${{ inputs.tag }}-arm64
+          path: ${{ runner.temp }}/out/*.deb
+          if-no-files-found: error
+          retention-days: 30
