@@ -37,7 +37,7 @@ jobs:
           COMMIT=$(git rev-parse "refs/tags/$COMFY_TAG^{commit}")
           echo "COMFY_COMMIT=$COMMIT" >> "$GITHUB_ENV"
           echo "COMFY_VERSION=${COMFY_TAG#v}" >> "$GITHUB_ENV"
-          git tag --points-at HEAD | grep -qx "$COMFY_TAG"
+          [ "$(git tag --points-at HEAD | grep -x "$COMFY_TAG")" = "$COMFY_TAG" ]
 
       - name: Write build scripts
         run: |
@@ -47,7 +47,7 @@ jobs:
           set -euo pipefail
           export ANDROID_API_LEVEL=24
           export CXXFLAGS="-lpthread -D__ANDROID_API__=24"
-          yes | pkg upgrade -y
+          pkg upgrade -y
           pkg install -y tur-repo
           pkg install -y python python-pip python-numpy rust clang cmake ninja \
             make binutils patchelf pkg-config libffi openssl libjpeg-turbo libpng \
@@ -133,7 +133,7 @@ jobs:
           OUT="$RUNNER_TEMP/out"
           test -d "$OUT/wheelhouse"
           for w in tokenizers safetensors sentencepiece av; do
-            ls "$OUT/wheelhouse" | grep -qi "^$w-" || { echo "missing $w"; exit 1; }
+            ls "$OUT/wheelhouse" | grep -i "^$w-" >/dev/null || { echo "missing $w"; exit 1; }
           done
           echo "Wheels: $(find "$OUT/wheelhouse" -name '*.whl' | wc -l)"
 
