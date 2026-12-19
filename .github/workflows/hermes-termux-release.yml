@@ -6,7 +6,7 @@ on:
       tag:
         description: Hermes release tag to build
         required: true
-        default: v1.0.2
+        default: v1.0.7
 
 permissions:
   contents: read
@@ -115,7 +115,7 @@ jobs:
             version=$(dpkg-deb -f "$deb" Version)
             echo "$(basename "$deb"): version $version"
             case "$version" in
-              1.0.2*) ;;
+              1.0.7*) ;;
               *) echo "Unexpected version: $version"; exit 1 ;;
             esac
             sha256sum "$deb"
